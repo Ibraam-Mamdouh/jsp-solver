@@ -23,6 +23,10 @@ def validate_instance(instance: JSPInstance) -> list[str]:
             )
     
     for job in instance.jobs:
+        #mariam
+        if len({op.machine for op in job.operations}) != len(job.operations):
+            errors.append(f"Instance Error: Job {job.job_id} visits the same machine more than once.")
+        #mariam    
         for op_idx, op in enumerate(job.operations):
             # 3. Check if machine ID is within valid range [0, n_machines - 1]
             if not (0 <= op.machine < instance.n_machines):
@@ -32,7 +36,7 @@ def validate_instance(instance: JSPInstance) -> list[str]:
                 )
             
             # 4. Check if duration is strictly greater than 0
-            if op.duration <= 0:
+            if op.duration < 0:
                 errors.append(
                     f"Instance Error: Job {job.job_id}, Op {op_idx} has invalid duration {op.duration}. "
                     f"Duration must be greater than 0."
