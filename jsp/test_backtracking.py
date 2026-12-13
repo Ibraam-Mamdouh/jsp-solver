@@ -1,37 +1,5 @@
-# from parser import load_instance
-# from backtracking import solve_backtracking
-
-# def test_solve_backtracking():
-#     print("Testing Backtracking Algorithm ") 
-#     file_path = "Data/jobshop1.txt"
-#     instance_name = "abz5" 
-
-#     try:
-#         print(f"Loading instance '{instance_name}'...")
-#         instance = load_instance(file_path, instance_name)
-#         print(f"Instance loaded successfully! Jobs: {instance.n_jobs}, Machines: {instance.n_machines}")
-#         print("Running Backtracking solver (with 10 seconds time limit)...")
-#         schedule = solve_backtracking(instance, time_limit=10) 
-
-#         if schedule:
-#             print("\n[SUCCESS] Schedule found!")
-#             print(f"Best Makespan: {schedule.makespan}")
-#             print(f"Total Scheduled Operations: {len(schedule.operations)}")            
-#             print("\nSample of scheduled operations:")
-
-#             for op in schedule.operations[:5]:
-#                print(f"Job {op.job_id}, Op {op.op_index} -> Machine {op.machine}: Start={op.start}, End={op.end}")
-
-#         else:
-#             print("\n[TIMEOUT / NO SOLUTION] Backtracking could not find a solution within the time limit.")
-
-#     except Exception as e:
-#         print(f"\n[ERROR] An error occurred during testing: {e}")
-# if __name__ == "__main__":
-#     test_solve_backtracking()
-
-from parser import load_instance
-from backtracking import solve_backtracking
+from jsp.parser import load_instance
+from jsp.backtracking import solve_backtracking
 
 def test_solve_backtracking():
 
@@ -53,23 +21,45 @@ def test_solve_backtracking():
         )
 
         print(
-            f"Running Backtracking solver " f"with {max_states} states..." )
+            f"Running Backtracking solver "
+            f"with {max_states} states..."
+        )
 
-        schedule = solve_backtracking(instance, max_states=max_states)
+        result = solve_backtracking(
+            instance,
+            max_states=max_states
+        )
 
-        if schedule:
+        print("\n--- Backtracking Results ---")
+        print(f"States Explored: {result.states_explored}")
+        print(f"Pruned Branches: {result.pruned_branches}")
+        print(f"Execution Time: {result.execution_time_sec} sec")
+
+        if result.best_schedule is not None:
+
             print("\n[SUCCESS] Schedule found!")
 
-            print(f"Best Makespan: {schedule.makespan}")
+            print(f"Best Makespan: {result.best_makespan}")
+
+            print(
+                f"Resource Utilization: "
+                f"{result.best_utilization}%"
+            )
 
             print(
                 f"Total Scheduled Operations: "
-                f"{len(schedule.operations)}"
+                f"{len(result.best_schedule.operations)}"
             )
+
+            print(f"Optimal Solution: {result.is_optimal}")
+
+            if result.limit_reached:
+                print("[WARNING] State limit reached. "
+                      "Optimality is not guaranteed.")
 
             print("\nSample of scheduled operations:")
 
-            for op in schedule.operations[:5]:
+            for op in result.best_schedule.operations[:5]:
                 print(
                     f"Job {op.job_id}, "
                     f"Op {op.op_index} -> "
@@ -77,8 +67,17 @@ def test_solve_backtracking():
                     f"Start={op.start}, End={op.end}"
                 )
 
+        elif result.limit_reached:
+            print(
+                "\n[SEARCH LIMIT] No solution found "
+                "within the state limit."
+            )
+
         else:
-            print("\n[NO SOLUTION] No complete schedule found.")
+            print(
+                "\n[NO SOLUTION] Search completed "
+                "without finding a valid schedule."
+            )
 
     except Exception as e:
         print(f"\n[ERROR] An error occurred during testing: {e}")

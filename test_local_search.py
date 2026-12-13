@@ -1,43 +1,34 @@
-
 import random
+import unittest
+from pathlib import Path
 
 from jsp.parser import load_instance
 from jsp.genetic_algorithm import generate_random_chromosome
 from jsp.local_search import local_search
 from jsp.validation import is_valid
-from random_instance import get_random_instance_name
 
 
-def test_local_search():
+class TestLocalSearch(unittest.TestCase):
+    FILE_PATH = str(Path(__file__).resolve().parent / "Data" / "jobshop1.txt")
 
-    random.seed()
+    def test_local_search_improves_or_maintains_makespan(self):
+        try:
+            instance = load_instance(self.FILE_PATH, "ft06")
+        except FileNotFoundError:
+            self.skipTest(f"Data file not found at {self.FILE_PATH}")
 
-    path = "data/jobshop1.txt"
+        random.seed(42)
+        initial_solution = generate_random_chromosome(instance)
 
-    instance_name = get_random_instance_name(path)
+        final_solution = local_search(
+            initial_solution,
+            max_iterations=100,
+        )
 
-    print("Selected Instance:", instance_name)
+        self.assertTrue(is_valid(instance, final_solution.schedule))
+        self.assertLessEqual(final_solution.makespan, initial_solution.makespan)
+        self.assertIsNot(final_solution, initial_solution)
 
-    instance = load_instance(path, instance_name)
-
-    initial_solution = generate_random_chromosome(instance)
-
-    #run local search
-    final_solution = local_search(
-        initial_solution,
-        max_iterations=100
-    )
-
-    print("Initial Makespan:", initial_solution.makespan)
-    print("Final Makespan:", final_solution.makespan)
-
-    #validate final sol
-    assert is_valid(instance, final_solution.schedule)
-
-    assert final_solution.makespan <= initial_solution.makespan
-
-    print("Schedule Valid: True")
-    print("Local Search Test Passed!")
 
 if __name__ == "__main__":
-    test_local_search()
+    unittest.main()

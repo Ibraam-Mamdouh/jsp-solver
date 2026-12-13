@@ -36,7 +36,7 @@ def validate_instance(instance: JSPInstance) -> list[str]:
                 )
             
             # 4. Check if duration is strictly greater than 0
-            if op.duration < 0:
+            if op.duration <= 0:
                 errors.append(
                     f"Instance Error: Job {job.job_id}, Op {op_idx} has invalid duration {op.duration}. "
                     f"Duration must be greater than 0."
