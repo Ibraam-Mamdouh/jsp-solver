@@ -50,20 +50,33 @@ One valid schedule for this instance has a makespan of **12**:
 
 ```
 jsp-solver/
-├── Data/
-│   └── jobshop1.txt        # benchmark instances (OR-Library format)
+├── data/
+│   └── jobshop1.txt             # benchmark instances (OR-Library format)
 ├── jsp/
 │   ├── __init__.py
-│   ├── models.py           # Operation, Job, JSPInstance
-│   ├── schedule.py         # ScheduledOperation, Schedule (+ makespan)
-│   ├── parser.py           # load_instance(): read a benchmark by name
-│   ├── validation.py       # validate_instance(), validate_schedule(), is_valid()
-│   └── test_*.py           # unit tests
+│   ├── models.py                # Operation, Job, JSPInstance
+│   ├── schedule.py              # ScheduledOperation, Schedule (+ makespan)
+│   ├── parser.py                # load_instance(): read a benchmark by name
+│   ├── validation.py            # validate_instance(), validate_schedule(), is_valid()
+│   ├── backtracking.py          # Backtracking search (Branch & Bound)
+│   ├── genetic_algorithm.py     # GA (run_ga): chromosomes, population, fitness
+│   ├── selection.py             # GA selection operators
+│   ├── crossover.py             # GA crossover (JOX)
+│   ├── mutation.py              # GA mutation operators
+│   ├── local_search.py          # local search used by the memetic algorithm
+│   ├── memetic_algorithm.py     # MA (run_ma)
+│   └── test_*.py                # unit tests (parser, schedule, validation, backtracking, GA, selection, crossover, mutation)
+├── app.py                       # Streamlit GUI
+├── visualization.py             # Gantt, convergence and comparison charts
+├── random_instance.py           # helper: picks a random benchmark for the test scripts
+├── test_local_search.py         # local search tests
+├── test_memetic_algorithm.py    # memetic algorithm tests
+├── pyproject.toml / poetry.lock # dependencies (Poetry)
 ├── .gitignore
 └── README.md
 ```
 
-**Requirements:** Python 3.9 or newer. No external packages are needed.
+**Requirements:** Python 3.9 or newer. The solvers use only the standard library; the GUI additionally needs `streamlit`, `pandas` and `matplotlib` (see Section 8).
 
 ---
 
@@ -120,7 +133,7 @@ from pathlib import Path
 from jsp.parser import load_instance
 from jsp.validation import validate_instance
 
-data_file = Path("Data") / "jobshop1.txt"
+data_file = Path("data") / "jobshop1.txt"
 instance = load_instance(str(data_file), "ft06")
 
 print(instance.n_jobs, instance.n_machines, instance.total_operations)  # 6 6 36
@@ -164,7 +177,7 @@ Run these snippets from the repository root.
 
 ## 7. Benchmark Data
 
-`Data/jobshop1.txt` holds 82 instances. Each one looks like this:
+`data/jobshop1.txt` holds 82 instances. Each one looks like this:
 
 ```
  instance ft06
@@ -174,7 +187,7 @@ Run these snippets from the repository root.
  2  1  0  3  1  6 ...     <- one line per job: machine duration machine duration ...
 ```
 
-Instances used in this project (jobs x machines):
+The file contains the families abz (5), ft (3), la (40), orb (10), swv (20) and yn (4). The instances used in the experiments are `ft06`, `ft10`, `la01`-`la05` and `abz5`. Instance sizes (jobs x machines) of the main families:
 
 | Family | Instances | Size |
 |---|---|---|
@@ -189,25 +202,59 @@ Instance names are case sensitive and match exactly (`abz5`, not `abz05`; `la01`
 
 ---
 
-## 8. Running the Tests
+## 8. Graphical User Interface (GUI)
 
-From the **repository root**:
+The three solvers are wrapped in an interactive **Streamlit** web application (`app.py`). The user picks a problem and the parameters in the sidebar, then presses one button to run and compare all three algorithms.
+
+### Running the application
 
 ```bash
-python -m unittest discover
+pip install streamlit pandas matplotlib
+streamlit run app.py
 ```
 
-For verbose output add `-v`. All tests should pass with no `skipped` entries; a skip means the data file was not found.
+Run it from the repository root so the `data/` folder is found. The app opens in the browser (usually at `http://localhost:8501`).
+
+### Features
+
+- **Three input sources:** the built-in 3x3 sample, any of the 82 benchmark instances in `jobshop1.txt` (`ft06` is preselected), or a **custom instance** entered in an editable table (2 to 15 jobs / machines, durations 1 to 500). Custom input is validated and an error is shown if it is inconsistent.
+- **Instance preview:** a table with one row per job and one column per operation, summary cards (name, jobs, machines, operations) and an expandable panel with the constraints and the objective.
+- **Adjustable parameters:** see the table below.
+- **Run & Compare Algorithms:** runs Backtracking, GA and MA on the chosen instance and checks every returned schedule with `is_valid`.
+- **Results table and summary:** makespan, resource utilisation, execution time, search effort (states explored and pruned branches for Backtracking, generations for GA and MA), validity and status, plus a banner with the best makespan and the fastest run time. An expandable panel gives an automatic analysis of the results.
+- **Charts:** bar charts comparing makespan and execution time, a convergence curve (best makespan per generation, GA vs MA) and a **Gantt chart** per algorithm in tabs.
+- **Export:** below each Gantt chart a table lists the start, end and duration of every operation, and the schedule can be downloaded as a **CSV** file.
+
+### Parameters
+
+| Parameter | Range in the GUI | Default |
+|---|---|---|
+| Backtracking maximum number of states | 5,000 - 500,000 (step 5,000) | 100,000 |
+| Population size (GA and MA) | 10 - 100 | 50 |
+| Maximum generations (GA and MA) | 10 - 300 | 100 |
+| Crossover rate | 0.1 - 1.0 | 0.8 |
+| Mutation rate | 0.01 - 0.5 | 0.1 |
+| Selection method (GA and MA) | tournament / roulette / rank | tournament |
+| Mutation method (GA and MA) | swap / inversion | swap |
+| Local-search iterations (MA) | 5 - 50 | 15 |
+
+### Backtracking status
+
+- `Optimal`: the search finished before the state limit, so the makespan is proven optimal.
+- `State Limit (N)`: the limit was reached; the schedule is the best one found so far.
+- `No solution in N states`: no complete schedule was found within the limit.
+
+GA and MA report `Max Generations`, or `Converged (Early Stop)` when the best makespan stopped improving for several consecutive generations.
 
 ---
 
 ## 9. Project Modules
 
-| Module | Responsibility |
-|---|---|
-| Problem representation, constraints, input validation, documentation | this foundation (`models`, `schedule`, `parser`, `validation`) |
-| Backtracking search + tests | planned |
-| GA: chromosomes, initial population, fitness function | planned |
-| GA: selection, crossover, mutation, generations | planned |
-| Memetic algorithm: local search + tests | planned |
-| User interface, visualisation, performance comparison | planned |
+| Responsibility | Main code | Status |
+|---|---|---|
+| Problem representation, constraints, input validation, documentation | `models`, `schedule`, `parser`, `validation` | done |
+| Backtracking search (Branch & Bound pruning, state limit) + tests | `backtracking.py` | done |
+| GA: chromosomes, initial population (SPT heuristic), fitness function | `genetic_algorithm.py` | done |
+| GA: selection, crossover (JOX), mutation, generations | `selection.py`, `crossover.py`, `mutation.py`, `run_ga` | done |
+| Memetic algorithm: local search + tests | `local_search.py`, `memetic_algorithm.py` (`run_ma`) | done |
+| User interface, visualisation, performance comparison | `app.py`, `visualization.py` | done |
